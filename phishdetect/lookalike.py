@@ -137,7 +137,7 @@ def official_brand(url: ParsedURL) -> str | None:
 
 def is_user_content(url: ParsedURL) -> bool:
     """Page publiée par n'importe qui sur un service officiel (Google Sites, page perso Free...)."""
-    if url.host in USER_CONTENT_HOSTS:
+    if any(url.host == host or url.host.endswith("." + host) for host in USER_CONTENT_HOSTS):
         return True
     allowed = USER_CONTENT_DOMAINS.get(url.registered_domain)
     return allowed is not None and url.subdomain != "" and url.subdomain not in allowed

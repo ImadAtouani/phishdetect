@@ -59,12 +59,15 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(parse_url("https://faß.de").host, "xn--fa-hia.de")
         self.assertEqual(parse_url("https://xn--fa-hia.de").host_unicode, "faß.de")
         self.assertNotEqual(parse_url("https://paypaß.com").host, "paypass.com")
+        self.assertEqual(parse_url("https://аpple.com").host, parse_url("https://xn--pple-43d.com").host)
 
     def test_invalid(self):
         for text in ("", "   ", "javascript:alert(1)", "data:text/html,x", "ftp://a.b", "http://",
                      "http://a.b:99999", "http://exa\x1bmple.com", "http://a%2fb.com",
                      "http://a%40b.com", "http://a\tb.com",
-                     "https://paypal\u200d.com", "https://pay\u200cpal.com"):
+                     "https://paypal\u200d.com", "https://pay\u200cpal.com", "https://pay\u00adpal.com",
+                     "https://pay\ufe0fpal.com", "https://paypal\u2060.com",
+                     "https://xn--paypal-.com", "https://xn--zz.com", "https://xn--paypal-uf0c.com"):
             with self.subTest(text), self.assertRaises(InvalidURL):
                 parse_url(text)
 

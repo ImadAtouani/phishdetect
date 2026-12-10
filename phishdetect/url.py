@@ -67,39 +67,58 @@ def _looks_like_ip(host: str) -> bool:
     return 1 <= len(parts) <= 4 and all(re.fullmatch(r"0x[0-9a-f]+|[0-9]+", p) for p in parts)
 
 
-# Caractères traités différemment par l'encodage « idna » de Python (norme IDNA2003, qui
-# remplace ß par ss et supprime les caractères invisibles) et par les navigateurs (UTS #46).
-_INVISIBLE = {"\u200c", "\u200d"}  # ZWNJ, ZWJ : refusés par les navigateurs dans ce contexte
+# Les navigateurs gardent ß et ς (norme UTS #46), alors que l'encodage « idna » de Python
+# (IDNA2003) les remplace : ces parties du nom sont encodées directement en punycode.
 _KEPT_BY_BROWSERS = {"ß", "ς"}
+
+
+def _invisible(char: str) -> bool:
+    """Caractère invisible (ZWJ, trait d'union conditionnel, sélecteur de variante...).
+
+    Selon le cas, un navigateur l'ignore ou refuse le nom, et Python le supprime : refuser ces
+    noms évite toute différence de lecture, et aucun nom légitime n'en a besoin.
+    """
+    return unicodedata.category(char) == "Cf" or "\ufe00" <= char <= "\ufe0f" \
+        or "\U000e0100" <= char <= "\U000e01ef" or "\u180b" <= char <= "\u180f"
+
+
+def _encode_label(label: str) -> str:
+    if label.isascii():
+        if label.startswith("xn--"):
+            _decode_label(label)  # punycode invalide ou trompeur : refusé
+        return label
+    if any(_invisible(c) for c in label):
+        raise InvalidURL("caractère invisible dans le nom de domaine")
+    try:
+        if _KEPT_BY_BROWSERS & set(label):
+            return "xn--" + label.encode("punycode").decode("ascii")
+        return label.encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise InvalidURL("nom de domaine invalide") from exc
+
+
+def _decode_label(label: str) -> str:
+    """Partie « xn--... » du nom en clair, vérifiée : elle doit redonner exactement le même punycode."""
+    try:
+        decoded = label[4:].encode("ascii").decode("punycode")
+    except UnicodeError as exc:
+        raise InvalidURL("punycode invalide dans le nom de domaine") from exc
+    if decoded.isascii() or _encode_label(decoded) != label:
+        raise InvalidURL("punycode invalide dans le nom de domaine")
+    return decoded
 
 
 def _to_ascii(host: str) -> str:
     """Forme ASCII (punycode) du nom, la même que celle calculée par un navigateur."""
-    if _INVISIBLE & set(host):
-        raise InvalidURL("caractère invisible dans le nom de domaine")
-    labels = []
-    for label in host.split("."):
-        try:
-            if label.isascii():
-                labels.append(label)
-            elif _KEPT_BY_BROWSERS & set(label):
-                labels.append("xn--" + label.encode("punycode").decode("ascii"))
-            else:
-                labels.append(label.encode("idna").decode("ascii"))
-        except UnicodeError as exc:
-            raise InvalidURL("nom de domaine invalide") from exc
+    labels = [_encode_label(label) for label in host.split(".")]
+    if any(len(label) > 63 for label in labels):
+        raise InvalidURL("nom de domaine invalide")
     return ".".join(labels)
 
 
 def _to_unicode(host: str) -> str:
-    """Forme lisible du nom, partie par partie (l'encodage « idna » refuserait « xn--fa-hia »)."""
-    labels = []
-    for label in host.split("."):
-        try:
-            labels.append(label[4:].encode("ascii").decode("punycode") if label.startswith("xn--") else label)
-        except UnicodeError:
-            labels.append(label)
-    return ".".join(labels)
+    """Forme lisible du nom (déjà validé par _to_ascii)."""
+    return ".".join(_decode_label(label) if label.startswith("xn--") else label for label in host.split("."))
 
 
 def split_domain(host: str) -> tuple[str, str]:

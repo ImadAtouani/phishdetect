@@ -5,8 +5,10 @@ livraison, grandes plateformes. Une marque absente de la liste n'est simplement 
 """
 
 # Services officiels où chacun peut publier sa propre page : être hébergé là ne garantit rien.
+# Leurs sous-domaines sont concernés aussi (www.paypal.me).
 USER_CONTENT_HOSTS = frozenset({
-    "sites.google.com", "docs.google.com", "drive.google.com", "forms.office.com", "paypal.me",
+    "sites.google.com", "docs.google.com", "drive.google.com", "script.google.com", "usercontent.google.com",
+    "forms.office.com", "sway.office.com", "onedrive.live.com", "paypal.me",
 })
 # Domaines dont chaque sous-domaine peut être une page personnelle (monsite.free.fr), sauf ceux-ci
 USER_CONTENT_DOMAINS = {"free.fr": frozenset({"www", "mobile", "subscribe", "adsl", "assistance", "portail"})}
