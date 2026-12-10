@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import unicodedata
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 # Suffixes en deux parties : dans « impots.gouv.fr », le domaine enregistré est « impots.gouv.fr »,
 # pas « gouv.fr ». Liste réduite aux cas courants ; la liste complète (Public Suffix List) en
@@ -23,6 +24,11 @@ com.br com.mx com.tr co.za co.in co.kr com.cn com.tw com.sg co.ma gov.ma ac.ma n
 _SCHEME_RE = re.compile(r"^[a-z][a-z0-9+-]*:(?![0-9])", re.IGNORECASE)
 
 
+# Points que les navigateurs lisent comme « . » dans un nom de domaine
+_DOTS = str.maketrans({"\u3002": ".", "\uff0e": ".", "\uff61": "."})
+_FORBIDDEN_HOST_CHARS = set(" /\\@?#:%<>[]^|")
+
+
 class InvalidURL(ValueError):
     """Texte qui ne peut pas être lu comme une URL web."""
 
@@ -30,6 +36,7 @@ class InvalidURL(ValueError):
 @dataclass(frozen=True)
 class ParsedURL:
     original: str
+    backslash: bool     # « \ » dans l'adresse : le navigateur le lit comme « / »
     scheme: str
     userinfo: str       # ce qui précède un « @ » dans l'adresse (souvent un leurre)
     host: str           # en minuscules, forme ASCII (punycode « xn-- » pour les noms Unicode)
@@ -81,24 +88,42 @@ def split_domain(host: str) -> tuple[str, str]:
     return ".".join(labels[:-size]), ".".join(labels[-size:])
 
 
+def _normalize_host(host: str) -> str:
+    """Nom d'hôte tel que le navigateur le comprend (norme WHATWG URL) : codes %xx décodés,
+    caractères « pleine largeur » ramenés à l'ASCII (« １８５ » → « 185 »), minuscules."""
+    host = unicodedata.normalize("NFKC", unquote(host)).translate(_DOTS).lower().rstrip(".")
+    if _FORBIDDEN_HOST_CHARS & set(host) or any(ord(c) < 32 for c in host):
+        raise InvalidURL("caractères interdits dans le nom de domaine")
+    return host
+
+
 def parse_url(text: str) -> ParsedURL:
-    """Analyse `text` comme le ferait un navigateur. « paypal.com/login » est accepté."""
+    """Analyse `text` comme le ferait un navigateur. « paypal.com/login » est accepté.
+
+    Le texte est normalisé comme dans un navigateur avant d'être découpé. Sinon, une adresse
+    pourrait être lue d'une façon ici et d'une autre dans le navigateur, et tromper l'analyse.
+    """
     text = text.strip()
     if not text:
         raise InvalidURL("adresse vide")
     if any(ord(c) < 32 for c in text):
         raise InvalidURL("caractères de contrôle dans l'adresse")
     candidate = text if _SCHEME_RE.match(text) else "http://" + text
-    parts = urlsplit(candidate)
+    # Pour http et https, un navigateur lit « \ » comme « / » : https://paypal.com\@evil.example
+    # mène à paypal.com, et https://evil.example\.paypal.com à evil.example.
+    backslash = "\\" in candidate
+    parts = urlsplit(candidate.replace("\\", "/"))
     if parts.scheme.lower() not in ("http", "https"):
         raise InvalidURL(f"schéma non pris en charge : {parts.scheme}")
-    netloc = parts.netloc
-    userinfo, _, hostport = netloc.rpartition("@")
+    userinfo = parts.netloc.rpartition("@")[0]
     try:
         port = parts.port
     except ValueError as exc:
         raise InvalidURL("port invalide") from exc
-    host = (parts.hostname or "").rstrip(".")
+    if parts.netloc.rpartition("@")[2].startswith("["):
+        host = parts.hostname or ""  # IPv6 entre crochets : vérifiée plus bas par ipaddress
+    else:
+        host = _normalize_host(parts.hostname or "")
     if not host:
         raise InvalidURL("nom de domaine absent")
     is_ip = _looks_like_ip(host)
@@ -106,7 +131,7 @@ def parse_url(text: str) -> ParsedURL:
         host = _to_ascii(host).lower()
     subdomain, registered = ("", host) if is_ip else split_domain(host)
     return ParsedURL(
-        original=text, scheme=parts.scheme.lower(), userinfo=userinfo, host=host,
+        original=text, backslash=backslash, scheme=parts.scheme.lower(), userinfo=userinfo, host=host,
         host_unicode=host if is_ip else _to_unicode(host), port=port, path=parts.path,
         query=parts.query, is_ip=is_ip, registered_domain=registered, subdomain=subdomain,
     )

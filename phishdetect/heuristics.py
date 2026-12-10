@@ -29,7 +29,8 @@ rb.gy t.ly s.id v.gd lnkd.in
 KEYWORDS = ("login", "signin", "logon", "verify", "verification", "account", "secure", "security",
             "update", "confirm", "password", "banking", "wallet", "unlock", "suspend", "billing",
             "connexion", "identifiant", "compte", "securite", "verifier", "paiement", "facture",
-            "remboursement", "colis")
+            "remboursement", "colis", "support", "refund", "delivery", "invoice", "payment", "alert",
+            "assistance")
 
 MAX_LENGTH = 75
 MAX_SUBDOMAINS = 3
@@ -57,6 +58,9 @@ def check_url(url: ParsedURL) -> list[Finding]:
 
     if url.is_ip:
         add("ip", HIGH, "adresse IP au lieu d'un nom de domaine")
+    if url.backslash:
+        add("backslash", MEDIUM, "« \\ » dans l'adresse : le navigateur le lit comme « / », "
+                                 "ce qui peut cacher le vrai site")
     if url.userinfo:
         add("at", HIGH, f"« @ » dans l'adresse : le vrai site est « {url.host_unicode} », "
                         f"pas « {url.userinfo} »")

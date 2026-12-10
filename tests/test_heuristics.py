@@ -16,6 +16,7 @@ class HeuristicsTest(unittest.TestCase):
         for text, code in (
             ("https://185.12.4.7/", "ip"),
             ("https://paypal.com@evil.example/", "at"),
+            ("https://evil.example\\.paypal.com/", "backslash"),
             ("https://xn--pple-43d.com/", "punycode"),
             ("https://bit.ly/abc", "shortener"),
             ("https://example.xyz/", "tld"),

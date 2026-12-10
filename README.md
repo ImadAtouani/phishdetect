@@ -22,12 +22,45 @@ Verdict  : dangereux (86/100)
 
 Plusieurs adresses peuvent être analysées d'un coup. Pensez aux guillemets : `&` et `?` ont un sens particulier dans le terminal.
 
+## Imitation de marques
+
+C'est la technique la plus efficace contre un humain : un nom qui ressemble, au premier coup d'œil, à celui d'un service connu. PhishDetect compare chaque domaine à une liste de [56 marques](phishdetect/brands.py) souvent visées en France (banques, impôts, Ameli, La Poste, PayPal, Apple, Microsoft…).
+
+```
+URL      : https://аpple.com/verify
+Domaine  : аpple.com (xn--pple-43d.com)
+Verdict  : dangereux (88/100)
+  - imite Apple (apple) avec des lettres d'un autre alphabet : аpple
+  - nom de domaine international (punycode) : аpple.com
+  - mots typiques du phishing : verify
+```
+
+| Technique | Exemples | Détection |
+|---|---|---|
+| Homoglyphes | `аpple.com` (« а » cyrillique), `paypa1.com`, `rnicrosoft.com` | Chaque caractère est ramené à la lettre latine qu'il imite, puis le résultat est comparé aux marques. |
+| Mélange d'alphabets | `exаmple.com` | Un nom qui mêle latin et cyrillique n'a presque jamais de raison légitime. |
+| Typosquatting | `pyapal.com`, `facebok.com`, `paypall.com` | Distance de Damerau-Levenshtein : nombre de lettres ajoutées, oubliées, remplacées ou inversées. |
+| Combosquatting | `paypal-securite.com`, `paypal.com.secure-login.xyz`, `credit-agricole-securite.com` | Le nom de la marque, hors de ses domaines officiels. |
+| Autre extension | `google.com.br` | Peut-être un site local de la marque, mais absent de la liste officielle : indice faible. |
+
+Les marques qui sont aussi des mots courants (Free, Orange, Apple, Amazon…) demandent un mot typique du phishing à côté : `orange-facture.com` est signalé, `orange-county.com` non. Un domaine officiel, comme `www.paypal.com`, est reconnu comme tel.
+
+## Lire l'adresse comme un navigateur
+
+Un analyseur qui lit une adresse autrement que le navigateur peut être trompé. L'adresse est donc normalisée comme dans un navigateur (norme WHATWG URL) avant l'analyse :
+
+- `\` est lu comme `/` : `https://evil.example\.paypal.com` mène à `evil.example`, et l'adresse est signalée ;
+- les codes `%xx` du nom de domaine sont décodés : `http://%31%38%35.12.4.7` est une IP ;
+- les caractères « pleine largeur » sont ramenés à l'ASCII : `１８５．１２．４．７` aussi ;
+- les IP déguisées en nombre (`http://3232235777`) ou en hexadécimal sont reconnues.
+
 ## Indices détectés
 
 | Indice | Exemple | Pourquoi c'est suspect |
 |---|---|---|
 | Adresse IP | `http://185.12.4.7/`, `http://3232235777/` | Un vrai service a un nom de domaine. Le second exemple est une IP déguisée en nombre. |
 | `@` dans l'adresse | `paypal.com@evil.example` | Tout ce qui précède `@` est ignoré : le site visité est `evil.example`. |
+| `\` dans l'adresse | `evil.example\.paypal.com` | Le navigateur le lit comme `/` : le vrai site est `evil.example`. |
 | Punycode | `xn--pple-43d.com` | Nom international, qui peut imiter un nom connu avec des lettres d'un autre alphabet. |
 | Raccourcisseur | `bit.ly/…` | La vraie destination est cachée. |
 | Extension à risque | `.xyz`, `.tk`, `.zip` | Extensions gratuites ou très bon marché, ou qui ressemblent à des noms de fichiers. |
@@ -48,7 +81,7 @@ python -m unittest discover -s tests -v
 ## Feuille de route
 
 - [x] Analyse de l'URL (IP, `@`, punycode, extensions, redirections…)
-- [ ] Typosquatting et homoglyphes (`paypa1.com`, `аpple.com` avec un « а » cyrillique)
+- [x] Typosquatting et homoglyphes (`paypa1.com`, `аpple.com` avec un « а » cyrillique)
 - [ ] Âge du domaine avec RDAP, sur demande
 - [ ] Modèle de machine learning
 - [ ] Application Windows

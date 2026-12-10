@@ -36,9 +36,28 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(split_domain("impots.gouv.fr"), ("", "impots.gouv.fr"))
         self.assertEqual(split_domain("localhost"), ("", "localhost"))
 
+    def test_read_like_a_browser(self):
+        # Chaque adresse doit être lue comme le ferait un navigateur
+        for text, host, is_ip in (
+            ("https://paypal.com\\@evil.example/", "paypal.com", False),        # « \ » lu comme « / »
+            ("https://evil.example\\.paypal.com/", "evil.example", False),
+            ("http:\\\\evil.example", "evil.example", False),
+            ("http://%31%38%35.12.4.7/", "185.12.4.7", True),                   # %xx décodés
+            ("http://１８５．１２．４．７/", "185.12.4.7", True),                   # pleine largeur
+            ("http://185。12。4。7/", "185.12.4.7", True),                        # point idéographique
+            ("http://ＰａｙＰａｌ.com/", "paypal.com", False),
+            ("http://pay%70al.com/", "paypal.com", False),
+        ):
+            with self.subTest(text):
+                url = parse_url(text)
+                self.assertEqual((url.host, url.is_ip), (host, is_ip))
+        self.assertTrue(parse_url("https://paypal.com\\@evil.example").backslash)
+        self.assertFalse(parse_url("https://paypal.com/").backslash)
+
     def test_invalid(self):
         for text in ("", "   ", "javascript:alert(1)", "data:text/html,x", "ftp://a.b", "http://",
-                     "http://a.b:99999", "http://exa\x1bmple.com"):
+                     "http://a.b:99999", "http://exa\x1bmple.com", "http://a%2fb.com",
+                     "http://a%40b.com", "http://a\tb.com"):
             with self.subTest(text), self.assertRaises(InvalidURL):
                 parse_url(text)
 
