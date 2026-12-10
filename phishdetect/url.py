@@ -1,0 +1,112 @@
+"""Découpage d'une URL en morceaux utiles, sans jamais la visiter.
+
+On ne contacte pas l'adresse analysée : une page de phishing peut piéger le navigateur, prévenir
+l'attaquant qu'un lien a été ouvert, ou servir un contenu différent aux outils d'analyse.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+# Suffixes en deux parties : dans « impots.gouv.fr », le domaine enregistré est « impots.gouv.fr »,
+# pas « gouv.fr ». Liste réduite aux cas courants ; la liste complète (Public Suffix List) en
+# compte plusieurs milliers.
+MULTI_PART_SUFFIXES = frozenset("""
+gouv.fr asso.fr com.fr co.uk org.uk ac.uk gov.uk com.au net.au org.au co.jp ne.jp co.nz
+com.br com.mx com.tr co.za co.in co.kr com.cn com.tw com.sg co.ma gov.ma ac.ma net.ma
+""".split())
+
+# Schéma explicite (« https: », « javascript: »), mais pas « paypal.com:8080 » (nom de domaine et port)
+_SCHEME_RE = re.compile(r"^[a-z][a-z0-9+-]*:(?![0-9])", re.IGNORECASE)
+
+
+class InvalidURL(ValueError):
+    """Texte qui ne peut pas être lu comme une URL web."""
+
+
+@dataclass(frozen=True)
+class ParsedURL:
+    original: str
+    scheme: str
+    userinfo: str       # ce qui précède un « @ » dans l'adresse (souvent un leurre)
+    host: str           # en minuscules, forme ASCII (punycode « xn-- » pour les noms Unicode)
+    host_unicode: str   # forme lisible, telle qu'affichée par un navigateur
+    port: int | None
+    path: str
+    query: str
+    is_ip: bool
+    registered_domain: str  # « paypal.com » dans « www.paypal.com »
+    subdomain: str          # « www » dans « www.paypal.com »
+
+    @property
+    def labels(self) -> list[str]:
+        return self.host.split(".") if self.host else []
+
+
+def _looks_like_ip(host: str) -> bool:
+    """Adresse IP, y compris les formes déguisées acceptées par les navigateurs.
+
+    http://3232235777, http://0xC0A80101 et http://0300.0250.1.1 mènent tous à 192.168.1.1.
+    """
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    parts = host.split(".")
+    return 1 <= len(parts) <= 4 and all(re.fullmatch(r"0x[0-9a-f]+|[0-9]+", p) for p in parts)
+
+
+def _to_ascii(host: str) -> str:
+    try:
+        return host.encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise InvalidURL("nom de domaine invalide") from exc
+
+
+def _to_unicode(host: str) -> str:
+    try:
+        return host.encode("ascii").decode("idna")
+    except UnicodeError:
+        return host
+
+
+def split_domain(host: str) -> tuple[str, str]:
+    """(sous-domaine, domaine enregistré) : « a.b.paypal.co.uk » → (« a.b », « paypal.co.uk »)."""
+    labels = host.split(".")
+    size = 3 if len(labels) >= 3 and ".".join(labels[-2:]) in MULTI_PART_SUFFIXES else 2
+    return ".".join(labels[:-size]), ".".join(labels[-size:])
+
+
+def parse_url(text: str) -> ParsedURL:
+    """Analyse `text` comme le ferait un navigateur. « paypal.com/login » est accepté."""
+    text = text.strip()
+    if not text:
+        raise InvalidURL("adresse vide")
+    if any(ord(c) < 32 for c in text):
+        raise InvalidURL("caractères de contrôle dans l'adresse")
+    candidate = text if _SCHEME_RE.match(text) else "http://" + text
+    parts = urlsplit(candidate)
+    if parts.scheme.lower() not in ("http", "https"):
+        raise InvalidURL(f"schéma non pris en charge : {parts.scheme}")
+    netloc = parts.netloc
+    userinfo, _, hostport = netloc.rpartition("@")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise InvalidURL("port invalide") from exc
+    host = (parts.hostname or "").rstrip(".")
+    if not host:
+        raise InvalidURL("nom de domaine absent")
+    is_ip = _looks_like_ip(host)
+    if not is_ip:
+        host = _to_ascii(host).lower()
+    subdomain, registered = ("", host) if is_ip else split_domain(host)
+    return ParsedURL(
+        original=text, scheme=parts.scheme.lower(), userinfo=userinfo, host=host,
+        host_unicode=host if is_ip else _to_unicode(host), port=port, path=parts.path,
+        query=parts.query, is_ip=is_ip, registered_domain=registered, subdomain=subdomain,
+    )

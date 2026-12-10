@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phishdetect"
+version = "0.1.0"
+description = "Détecteur d'URL de phishing qui analyse l'adresse sans jamais ouvrir la page"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+phishdetect = "phishdetect.__main__:main"
+
+[tool.setuptools]
+packages = ["phishdetect"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
