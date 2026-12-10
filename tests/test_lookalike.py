@@ -8,7 +8,7 @@ def finding(text):
     """Code du premier indice d'imitation trouvé pour `text`."""
     for f in analyze(text).findings:
         if f.code in {"official", "homoglyph", "mixed-scripts", "typosquat", "other-tld", "combosquat",
-                      "brand-in-path"}:
+                      "brand-in-path", "user-content"}:
             return f.code
     return None
 
@@ -23,6 +23,18 @@ class LookalikeTest(unittest.TestCase):
         self.check({"https://www.paypal.com/": "official", "https://amazon.fr": "official",
                     "https://espace.impots.gouv.fr/": "official", "https://mabanque.bnpparibas/": "official"})
         self.assertEqual(analyze("https://www.paypal.com/").score, 0)
+
+    def test_user_content_is_not_official(self):
+        self.check({
+            "https://sites.google.com/view/paypal-verification": "user-content",
+            "https://docs.google.com/forms/d/e/abc/viewform": "user-content",
+            "https://paypal.me/SecuritePayPal": "user-content",
+            "https://monsite.free.fr/": "user-content",
+            "https://mobile.free.fr/": "official",
+            "https://free.fr/": "official",
+        })
+        report = analyze("https://sites.google.com/view/paypal-verification")
+        self.assertGreater(report.score, 0)
 
     def test_homoglyphs(self):
         self.check({

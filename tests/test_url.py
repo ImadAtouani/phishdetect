@@ -54,10 +54,17 @@ class ParseTest(unittest.TestCase):
         self.assertTrue(parse_url("https://paypal.com\\@evil.example").backslash)
         self.assertFalse(parse_url("https://paypal.com/").backslash)
 
+    def test_same_ascii_form_as_browsers(self):
+        # Python (IDNA2003) écrirait « fass.de » ; les navigateurs gardent le ß
+        self.assertEqual(parse_url("https://faß.de").host, "xn--fa-hia.de")
+        self.assertEqual(parse_url("https://xn--fa-hia.de").host_unicode, "faß.de")
+        self.assertNotEqual(parse_url("https://paypaß.com").host, "paypass.com")
+
     def test_invalid(self):
         for text in ("", "   ", "javascript:alert(1)", "data:text/html,x", "ftp://a.b", "http://",
                      "http://a.b:99999", "http://exa\x1bmple.com", "http://a%2fb.com",
-                     "http://a%40b.com", "http://a\tb.com"):
+                     "http://a%40b.com", "http://a\tb.com",
+                     "https://paypal\u200d.com", "https://pay\u200cpal.com"):
             with self.subTest(text), self.assertRaises(InvalidURL):
                 parse_url(text)
 

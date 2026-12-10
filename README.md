@@ -43,7 +43,7 @@ Verdict  : dangereux (88/100)
 | Combosquatting | `paypal-securite.com`, `paypal.com.secure-login.xyz`, `credit-agricole-securite.com` | Le nom de la marque, hors de ses domaines officiels. |
 | Autre extension | `google.com.br` | Peut-être un site local de la marque, mais absent de la liste officielle : indice faible. |
 
-Les marques qui sont aussi des mots courants (Free, Orange, Apple, Amazon…) demandent un mot typique du phishing à côté : `orange-facture.com` est signalé, `orange-county.com` non. Un domaine officiel, comme `www.paypal.com`, est reconnu comme tel.
+Les marques qui sont aussi des mots courants (Free, Orange, Apple, Amazon…) demandent un mot typique du phishing à côté : `orange-facture.com` est signalé, `orange-county.com` non. Un domaine officiel, comme `www.paypal.com`, est reconnu comme tel, sauf sur les services où chacun peut publier sa page (`sites.google.com`, Google Forms, `paypal.me`, pages perso `*.free.fr`) : une page de phishing peut s'y trouver.
 
 ## Lire l'adresse comme un navigateur
 
@@ -53,6 +53,7 @@ Un analyseur qui lit une adresse autrement que le navigateur peut être trompé.
 - les codes `%xx` du nom de domaine sont décodés : `http://%31%38%35.12.4.7` est une IP ;
 - les caractères « pleine largeur » sont ramenés à l'ASCII : `１８５．１２．４．７` aussi ;
 - les IP déguisées en nombre (`http://3232235777`) ou en hexadécimal sont reconnues.
+- le punycode est calculé comme dans un navigateur (norme UTS #46) : `faß.de` garde son `ß`, et un nom contenant un caractère invisible est refusé, alors que l'encodage `idna` de Python les ferait disparaître.
 
 ## Indices détectés
 

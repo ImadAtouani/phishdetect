@@ -12,11 +12,11 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .brands import BRANDS
+from .brands import BRANDS, USER_CONTENT_DOMAINS, USER_CONTENT_HOSTS
 from .heuristics import KEYWORDS, Finding
 from .url import ParsedURL, split_domain
 
-LOOKALIKE, COMBO, BRAND_IN_PATH, OTHER_TLD = 60, 45, 20, 20
+LOOKALIKE, COMBO, BRAND_IN_PATH, OTHER_TLD, USER_CONTENT = 60, 45, 20, 20, 20
 
 # Caractères qui se confondent avec une lettre latine (extrait de la liste Unicode « confusables »)
 CONFUSABLES = str.maketrans({
@@ -135,10 +135,23 @@ def official_brand(url: ParsedURL) -> str | None:
     return None
 
 
+def is_user_content(url: ParsedURL) -> bool:
+    """Page publiée par n'importe qui sur un service officiel (Google Sites, page perso Free...)."""
+    if url.host in USER_CONTENT_HOSTS:
+        return True
+    allowed = USER_CONTENT_DOMAINS.get(url.registered_domain)
+    return allowed is not None and url.subdomain != "" and url.subdomain not in allowed
+
+
 def check_lookalike(url: ParsedURL) -> list[Finding]:
     if url.is_ip:
         return []
     brand = official_brand(url)
+    if brand and is_user_content(url):
+        # Le domaine est officiel, mais pas le contenu : on continue avec les indices du chemin
+        found = [Finding("user-content", USER_CONTENT,
+                         f"page publiée sur un service {de(brand)} où chacun peut créer la sienne")]
+        return found + _brand_in_path(url)
     if brand:
         return [Finding("official", 0, f"domaine officiel {de(brand)}")]
 
@@ -179,10 +192,14 @@ def check_lookalike(url: ParsedURL) -> list[Finding]:
             return found + [Finding("combosquat", COMBO,
                                     f"utilise le nom {brand} sans être un domaine officiel {de(brand)}")]
 
-    # 5. La marque n'apparaît que dans le chemin : indice plus faible
+    return found + _brand_in_path(url)
+
+
+def _brand_in_path(url: ParsedURL) -> list[Finding]:
+    """La marque n'apparaît que dans le chemin : indice plus faible."""
     path_tokens = set(re.split(r"[^a-z0-9]+", f"{url.path} {url.query}".lower()))
     for reference, brand in NAMES.items():
         if reference not in COMMON_WORDS and len(reference) >= MIN_TYPO_LENGTH and reference in path_tokens:
-            return found + [Finding("brand-in-path", BRAND_IN_PATH,
-                                    f"le nom {brand} apparaît dans le chemin, sur un autre site")]
-    return found
+            return [Finding("brand-in-path", BRAND_IN_PATH,
+                            f"le nom {brand} apparaît dans le chemin, sur un autre site")]
+    return []

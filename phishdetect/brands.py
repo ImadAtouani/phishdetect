@@ -4,6 +4,13 @@ Liste courte et lisible, centrée sur les services visés en France : banques, a
 livraison, grandes plateformes. Une marque absente de la liste n'est simplement pas comparée.
 """
 
+# Services officiels où chacun peut publier sa propre page : être hébergé là ne garantit rien.
+USER_CONTENT_HOSTS = frozenset({
+    "sites.google.com", "docs.google.com", "drive.google.com", "forms.office.com", "paypal.me",
+})
+# Domaines dont chaque sous-domaine peut être une page personnelle (monsite.free.fr), sauf ceux-ci
+USER_CONTENT_DOMAINS = {"free.fr": frozenset({"www", "mobile", "subscribe", "adsl", "assistance", "portail"})}
+
 # nom affiché → domaines officiels (le premier donne le nom de référence comparé aux URL)
 BRANDS: dict[str, tuple[str, ...]] = {
     "PayPal": ("paypal.com", "paypal.fr", "paypal.me"),
