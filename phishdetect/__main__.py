@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phishdetect",
                                      description="Analyse des URL sans jamais les ouvrir.")
     parser.add_argument("urls", nargs="+", metavar="URL")
+    parser.add_argument("--age", action="store_true",
+                        help="vérifier l'âge du domaine (envoie le nom de domaine à son registre, via RDAP)")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # consoles Windows qui ne gèrent pas l'Unicode
         if hasattr(stream, "reconfigure"):
@@ -38,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
         if i:
             print()
         try:
-            print_report(analyze(text))
+            print_report(analyze(text, check_domain_age=args.age))
         except InvalidURL as exc:
             sys.stdout.flush()
             print(f"URL      : {safe(text)}\nErreur   : {exc}", file=sys.stderr)

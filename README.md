@@ -45,6 +45,22 @@ Verdict  : dangereux (88/100)
 
 Les marques qui sont aussi des mots courants (Free, Orange, Apple, Amazon…) demandent un mot typique du phishing à côté : `orange-facture.com` est signalé, `orange-county.com` non. Un domaine officiel, comme `www.paypal.com`, est reconnu comme tel, sauf sur les services où chacun peut publier sa page (`sites.google.com`, Google Forms, `paypal.me`, pages perso `*.free.fr`) : une page de phishing peut s'y trouver.
 
+## Âge du domaine (RDAP)
+
+```bash
+python -m phishdetect --age "https://paypal-securite.com"
+```
+
+La plupart des domaines de phishing n'ont que quelques jours : ils sont achetés pour une campagne, puis abandonnés dès qu'ils sont bloqués. L'option `--age` demande la date d'enregistrement au registre du domaine avec [RDAP](https://www.icann.org/rdap), le successeur de WHOIS, qui répond en JSON.
+
+| Âge | Indice |
+|---|---|
+| moins de 30 jours | fort |
+| moins de 6 mois | moyen |
+| inconnu du registre | moyen (jamais enregistré, ou déjà supprimé) |
+
+Seul le nom de domaine (`paypal-securite.com`) est envoyé, jamais l'URL complète, et toujours en HTTPS. Le serveur à interroger vient de la [liste officielle de l'IANA](https://data.iana.org/rdap/dns.json). Quelques extensions, comme `.ma`, n'ont pas encore de serveur RDAP : l'âge est alors indiqué comme inconnu. Sans l'option, l'outil n'utilise pas le réseau.
+
 ## Lire l'adresse comme un navigateur
 
 Un analyseur qui lit une adresse autrement que le navigateur peut être trompé. L'adresse est donc normalisée comme dans un navigateur (norme WHATWG URL) avant l'analyse :
@@ -83,7 +99,7 @@ python -m unittest discover -s tests -v
 
 - [x] Analyse de l'URL (IP, `@`, punycode, extensions, redirections…)
 - [x] Typosquatting et homoglyphes (`paypa1.com`, `аpple.com` avec un « а » cyrillique)
-- [ ] Âge du domaine avec RDAP, sur demande
+- [x] Âge du domaine avec RDAP, sur demande
 - [ ] Modèle de machine learning
 - [ ] Application Windows
 - [ ] Intégration continue, documentation et version 1.0.0
