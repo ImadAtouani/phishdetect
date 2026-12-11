@@ -6,3 +6,6 @@ dist/
 .venv/
 *.json
 *.csv
+
+# Le modèle entraîné fait partie du code
+!phishdetect/model.json
