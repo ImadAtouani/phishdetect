@@ -61,6 +61,40 @@ La plupart des domaines de phishing n'ont que quelques jours : ils sont achetés
 
 Seul le nom de domaine (`paypal-securite.com`) est envoyé, jamais l'URL complète, et toujours en HTTPS. Le serveur à interroger vient de la [liste officielle de l'IANA](https://data.iana.org/rdap/dns.json). Quelques extensions, comme `.ma`, n'ont pas encore de serveur RDAP : l'âge est alors indiqué comme inconnu. Sans l'option, l'outil n'utilise pas le réseau.
 
+## Modèle de machine learning
+
+Une régression logistique juge si **le nom de domaine** ressemble à un domaine de phishing, comme `docu-sign22022023docs19-1312962597.cos.ap-seoul.myqcloud.com` ou `secure-update-account-verify.top`. Elle repère ce que les règles ne décrivent pas : suites de chiffres, noms générés au hasard, assemblages de mots, extensions…
+
+```
+URL      : https://secure-update-account-verify.top/login
+Domaine  : secure-update-account-verify.top
+Verdict  : dangereux (79/100)
+  - le modèle juge ce nom de domaine typique du phishing (probabilité 100 %)
+  - extension souvent utilisée pour le phishing : .top
+  - mots typiques du phishing : login, verify, account, secure, update
+  - nom de domaine avec plusieurs tirets
+```
+
+**Données :** [PhiUSIIL Phishing URL Dataset](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) (A. Prasad et S. Chandra, 2024, licence CC BY 4.0), soit 235 795 URL. Après dédoublonnage, il reste 218 879 noms de domaine, dont 84 087 de phishing. 80 % servent à l'apprentissage et 20 % au test.
+
+**Un biais à connaître :** dans ce jeu, toutes les URL légitimes sont des pages d'accueil en `https://www.`, sans chemin. Un modèle qui verrait toute l'URL apprendrait seulement « un chemin, ou pas de `www`, c'est du phishing ». Le modèle ne voit donc que le nom de domaine, sans `www.` : trigrammes de caractères, longueur, chiffres, tirets, entropie, extension.
+
+**Résultats sur les 43 776 noms de test, jamais vus pendant l'apprentissage :**
+
+| Seuil | Phishing détecté (rappel) | Faux positifs |
+|---|---|---|
+| 50 % | 71,5 % | 3,71 % |
+| **80 %** (indice moyen) | 62,7 % | 0,54 % |
+| **95 %** (indice fort) | 53,4 % | 0,07 % |
+
+Les seuils sont volontairement élevés. Le modèle est un indice parmi d'autres, et une fausse alerte sur un site honnête coûte cher en confiance. Beaucoup de domaines de phishing ont d'ailleurs un nom banal : ce sont les autres règles et l'âge du domaine qui les trahissent.
+
+Le modèle tient dans [`model.json`](phishdetect/model.json) (60 Ko) et se calcule en Python pur. Pour le réentraîner, sans aucune bibliothèque :
+
+```bash
+python training/train_model.py PhiUSIIL_Phishing_URL_Dataset.csv
+```
+
 ## Lire l'adresse comme un navigateur
 
 Un analyseur qui lit une adresse autrement que le navigateur peut être trompé. L'adresse est donc normalisée comme dans un navigateur (norme WHATWG URL) avant l'analyse :
@@ -100,7 +134,7 @@ python -m unittest discover -s tests -v
 - [x] Analyse de l'URL (IP, `@`, punycode, extensions, redirections…)
 - [x] Typosquatting et homoglyphes (`paypa1.com`, `аpple.com` avec un « а » cyrillique)
 - [x] Âge du domaine avec RDAP, sur demande
-- [ ] Modèle de machine learning
+- [x] Modèle de machine learning
 - [ ] Application Windows
 - [ ] Intégration continue, documentation et version 1.0.0
 

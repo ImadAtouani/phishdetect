@@ -6,9 +6,12 @@ from dataclasses import dataclass
 
 from .heuristics import HIGH, MEDIUM, Finding, check_url
 from .lookalike import check_lookalike
+from .model import phishing_probability
 from .rdap import RdapError, domain_age
 from .url import ParsedURL, parse_url
 
+# Seuils du modèle, choisis sur les données de test : 0,54 % de faux positifs à 80 %, 0,07 % à 95 %
+MODEL_MEDIUM, MODEL_HIGH = 0.80, 0.95
 NEW_DOMAIN_DAYS = 30
 RECENT_DOMAIN_DAYS = 180
 
@@ -22,6 +25,19 @@ class Report:
     findings: tuple[Finding, ...]
     score: int
     level: str
+
+
+def check_model(url: ParsedURL, already_found: list[Finding]) -> list[Finding]:
+    """Avis du modèle sur le nom de domaine (pas pour une IP ni un domaine officiel connu)."""
+    if url.is_ip or any(f.code in ("official", "user-content") for f in already_found):
+        return []
+    probability = phishing_probability(url)
+    message = f"le modèle juge ce nom de domaine typique du phishing (probabilité {probability * 100:.0f} %)"
+    if probability >= MODEL_HIGH:
+        return [Finding("model", HIGH, message)]
+    if probability >= MODEL_MEDIUM:
+        return [Finding("model", MEDIUM, message)]
+    return []
 
 
 def format_age(days: int) -> str:
@@ -57,7 +73,8 @@ def analyze(text: str, check_domain_age: bool = False) -> Report:
     Avec `check_domain_age`, le nom de domaine (seulement lui) est envoyé à son registre (RDAP).
     """
     url = parse_url(text)
-    findings = check_lookalike(url) + check_url(url) + (check_age(url) if check_domain_age else [])
+    findings = check_lookalike(url) + check_url(url)
+    findings += check_model(url, findings) + (check_age(url) if check_domain_age else [])
     findings = tuple(sorted(findings, key=lambda f: -f.weight))
     score = min(100, sum(f.weight for f in findings))
     level = next(name for minimum, name in LEVELS if score >= minimum)

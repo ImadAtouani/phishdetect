@@ -17,6 +17,9 @@ phishdetect = "phishdetect.__main__:main"
 [tool.setuptools]
 packages = ["phishdetect"]
 
+[tool.setuptools.package-data]
+phishdetect = ["model.json"]
+
 [tool.ruff]
 line-length = 110
 target-version = "py310"
