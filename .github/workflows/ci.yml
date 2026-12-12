@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    # Sous Linux, sans écran, les tests de la fenêtre sont ignorés : Windows et macOS les exécutent.
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e .
+      - run: python -m unittest discover -s tests -v
+      - name: Analyse en ligne de commande
+        run: python -m phishdetect "http://paypal.com@185.12.4.7/login" "https://www.wikipedia.org"
+
+  exe:
+    name: Exécutable Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install . pyinstaller==6.22.3
+      - name: Construction
+        run: >
+          pyinstaller --onefile --windowed --clean --name PhishDetect
+          --icon phishdetect/assets/icon.ico --add-data "phishdetect/assets;phishdetect/assets"
+          --add-data "phishdetect/model.json;phishdetect"
+          packaging/phishdetect_app.py
+      - name: L'application démarre et reste ouverte
+        shell: pwsh
+        run: |
+          $app = Start-Process dist/PhishDetect.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "PhishDetect.exe s'est arrêté (code $($app.ExitCode))" }
+          Stop-Process -Id $app.Id
+          "Taille : {0:N1} Mo" -f ((Get-Item dist/PhishDetect.exe).Length / 1MB)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhishDetect-windows
+          path: dist/PhishDetect.exe
+          if-no-files-found: error
+
+  release:
+    # Seulement pour un tag de version, et seulement si tout le reste a réussi.
+    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publier la version
+    needs: [lint, test, exe]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PhishDetect-windows
+      - name: Créer la release avec l'exécutable et son empreinte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum PhishDetect.exe | tee PhishDetect.exe.sha256
+          hash=$(cut -d' ' -f1 PhishDetect.exe.sha256)
+          cat > notes.md <<NOTES
+          Détecteur d'URL de phishing, sous forme d'application Windows. Il analyse le texte de l'adresse sans jamais ouvrir la page.
+
+          - Analyse de l'URL : adresse IP (même déguisée), « @ » trompeur, punycode, raccourcisseurs, redirections
+          - Imitation de 56 marques souvent visées en France : homoglyphes, typosquatting, combosquatting
+          - Modèle de machine learning entraîné sur PhiUSIIL (CC BY 4.0), calculé sans aucune bibliothèque
+          - Âge du domaine avec RDAP, seulement sur demande (seul le nom de domaine est envoyé)
+
+          ## Installation
+
+          Téléchargez **PhishDetect.exe** ci-dessous et lancez-le : rien à installer.
+
+          L'exécutable n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Il est construit par la CI de ce dépôt, à partir du code source de ce tag.
+
+          SHA-256 de PhishDetect.exe :
+
+          \`\`\`
+          $hash
+          \`\`\`
+
+          Vérification sous PowerShell : \`Get-FileHash PhishDetect.exe\`
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" PhishDetect.exe PhishDetect.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --title "PhishDetect ${TAG#v}" --notes-file notes.md --verify-tag

@@ -1,12 +1,24 @@
 # 🎣 PhishDetect
 
-Détecteur d'URL de phishing en Python, sans dépendance. Il analyse **le texte de l'adresse**, sans jamais ouvrir la page : aucun risque de déclencher un piège, ni de prévenir l'attaquant qu'un lien a été vérifié.
+[![CI](https://github.com/ImadAtouani/phishdetect/actions/workflows/ci.yml/badge.svg)](https://github.com/ImadAtouani/phishdetect/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/ImadAtouani/phishdetect)](https://github.com/ImadAtouani/phishdetect/releases/latest)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 
-> 🚧 Projet en cours de développement : voir la feuille de route.
+Détecteur d'URL de phishing en Python, sans dépendance. Il analyse **le texte de l'adresse**, sans jamais ouvrir la page : aucun risque de déclencher un piège, ni de prévenir l'attaquant qu'un lien a été vérifié.
 
 ![Fenêtre de PhishDetect : аpple.com, écrit avec un « а » cyrillique, est jugé dangereux](docs/app.png)
 
-## Utilisation
+## Télécharger l'application (Windows)
+
+Téléchargez **PhishDetect.exe** depuis la [dernière version](https://github.com/ImadAtouani/phishdetect/releases/latest), puis lancez-le : rien à installer, pas besoin de Python.
+
+L'exécutable n'est pas signé (un certificat de signature est payant). Au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Le fichier est construit par la [CI](.github/workflows/ci.yml) de ce dépôt, à partir du code source publié, et son empreinte SHA-256 figure dans la note de version :
+
+```powershell
+Get-FileHash PhishDetect.exe
+```
+
+## Utilisation depuis le code source
 
 ### Application
 
@@ -135,11 +147,26 @@ Un analyseur qui lit une adresse autrement que le navigateur peut être trompé.
 
 Chaque indice a un poids, et le score est leur somme, plafonnée à 100 : **dangereux** à partir de 60, **suspect** à partir de 30. Aucun indice ne prouve à lui seul un phishing, et l'absence d'indice ne prouve pas qu'un lien est sûr.
 
+## Confidentialité et sécurité
+
+- L'adresse analysée n'est **jamais ouverte** : ni page téléchargée, ni requête vers le site.
+- Sans l'option `--age` (ou le bouton correspondant), l'outil n'utilise pas le réseau. Avec elle, seul le nom de domaine part vers son registre, en HTTPS.
+- Les textes issus d'une URL sont neutralisés avant affichage : une adresse piégée ne peut ni piloter le terminal ni inverser le sens d'écriture (U+202E).
+
+## Construire l'exécutable
+
+```bash
+pip install . pyinstaller
+pyinstaller --onefile --windowed --name PhishDetect --icon phishdetect/assets/icon.ico --add-data "phishdetect/assets;phishdetect/assets" --add-data "phishdetect/model.json;phishdetect" packaging/phishdetect_app.py
+```
+
 ## Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+La CI exécute les tests sous Linux, Windows et macOS (Python 3.10 et 3.13), construit l'exécutable et vérifie qu'il démarre. Pour un tag de version, elle publie la release avec l'exécutable et son empreinte. Aucun test ne contacte de vrai serveur : le réseau est simulé.
 
 ## Feuille de route
 
@@ -148,7 +175,7 @@ python -m unittest discover -s tests -v
 - [x] Âge du domaine avec RDAP, sur demande
 - [x] Modèle de machine learning
 - [x] Application Windows
-- [ ] Intégration continue, documentation et version 1.0.0
+- [x] Intégration continue, documentation et version 1.0.0 avec un `.exe` Windows
 
 ## Licence
 
