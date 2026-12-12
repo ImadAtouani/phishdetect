@@ -14,11 +14,14 @@ dependencies = []
 [project.scripts]
 phishdetect = "phishdetect.__main__:main"
 
+[project.gui-scripts]
+phishdetect-app = "phishdetect.app:main"
+
 [tool.setuptools]
 packages = ["phishdetect"]
 
 [tool.setuptools.package-data]
-phishdetect = ["model.json"]
+phishdetect = ["model.json", "assets/*"]
 
 [tool.ruff]
 line-length = 110

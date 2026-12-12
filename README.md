@@ -4,7 +4,19 @@ Détecteur d'URL de phishing en Python, sans dépendance. Il analyse **le texte 
 
 > 🚧 Projet en cours de développement : voir la feuille de route.
 
+![Fenêtre de PhishDetect : аpple.com, écrit avec un « а » cyrillique, est jugé dangereux](docs/app.png)
+
 ## Utilisation
+
+### Application
+
+```bash
+python -m phishdetect.app
+```
+
+Collez une adresse : le verdict se met à jour pendant la frappe, sans réseau. Le bouton « Vérifier l'âge du domaine » est le seul qui envoie quelque chose, et il n'envoie que le nom de domaine. L'application utilise Tkinter, fourni avec Python sous Windows. Sous Debian ou Ubuntu : `sudo apt install python3-tk`.
+
+### Terminal
 
 ```bash
 python -m phishdetect "http://paypal.com@185.12.4.7/login"
@@ -135,7 +147,7 @@ python -m unittest discover -s tests -v
 - [x] Typosquatting et homoglyphes (`paypa1.com`, `аpple.com` avec un « а » cyrillique)
 - [x] Âge du domaine avec RDAP, sur demande
 - [x] Modèle de machine learning
-- [ ] Application Windows
+- [x] Application Windows
 - [ ] Intégration continue, documentation et version 1.0.0
 
 ## Licence

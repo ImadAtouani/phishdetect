@@ -6,12 +6,8 @@ import argparse
 import sys
 
 from .analyzer import Report, analyze
+from .display import safe
 from .url import InvalidURL
-
-
-def safe(text: str) -> str:
-    """Neutralise les caractères de contrôle : une URL piégée ne doit pas piloter le terminal."""
-    return "".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in text)
 
 
 def print_report(report: Report) -> None:

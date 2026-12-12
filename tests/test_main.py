@@ -2,7 +2,8 @@ import contextlib
 import io
 import unittest
 
-from phishdetect.__main__ import main, safe
+from phishdetect.__main__ import main
+from phishdetect.display import safe
 
 
 class MainTest(unittest.TestCase):
@@ -24,6 +25,7 @@ class MainTest(unittest.TestCase):
 
     def test_terminal_escapes_are_neutralised(self):
         self.assertEqual(safe("a\x1b[31mb"), "a\\x1b[31mb")
+        self.assertEqual(safe("abc\u202edef"), "abc\\x202edef")  # inversion du sens d'écriture
 
 
 if __name__ == "__main__":
